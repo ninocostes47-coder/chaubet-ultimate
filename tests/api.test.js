@@ -239,6 +239,28 @@ test('CHAUBET ULTIMATE — API complète', { skip, timeout: 120_000 }, async t =
     assert.strictEqual((await A.post('/api/admin/cards', cardBody({ rarity: 'diamant' }))).status, 400);
   });
 
+  await t.test('admin : carte fabriquée par le générateur (photo source + réglages)', async () => {
+    const body = cardBody({ name: 'Généré Test', gen: { zoom: 1.4, x: .2, y: -.1, cutout: true }, source: { data: PNG } });
+    assert.strictEqual((await A.post('/api/admin/cards', { ...body, source: undefined })).status, 400);
+    const r = await A.post('/api/admin/cards', body);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.data));
+    let c = (await A.get('/api/admin/cards')).data.cards.find(x => x.id === r.data.id);
+    assert.deepStrictEqual({ ...c.gen, v: undefined }, { v: undefined, zoom: 1.4, x: .2, y: -.1, cutout: true });
+    assert.strictEqual((await fetch(BASE + c.sourceUrl)).status, 200);
+    // modification sans nouvelle photo : la photo source est conservée
+    const r2 = await A.post('/api/admin/cards/' + r.data.id, { ...body, rating: 95, source: undefined });
+    assert.strictEqual(r2.status, 200, JSON.stringify(r2.data));
+    c = (await A.get('/api/admin/cards')).data.cards.find(x => x.id === r.data.id);
+    assert.strictEqual(c.rarity, 'or_brillant');
+    assert.strictEqual((await fetch(BASE + c.sourceUrl)).status, 200);
+    // passage en « image déjà prête » : la photo source est supprimée
+    await A.post('/api/admin/cards/' + r.data.id, { ...body, gen: undefined, source: undefined });
+    c = (await A.get('/api/admin/cards')).data.cards.find(x => x.id === r.data.id);
+    assert.strictEqual(c.gen, null);
+    assert.strictEqual((await fetch(BASE + '/img/cards/' + r.data.id + '/source')).status, 404);
+    await A.post('/api/admin/cards/' + r.data.id, { ...body, active: false, gen: undefined, source: undefined });
+  });
+
   await t.test('admin : modifier, forcer la rareté, retirer une carte', async () => {
     const r = await A.post('/api/admin/cards/amine', { name: 'AMINE', rating: 81, position: 'EQ', nation: 'FR', rarity: 'violet', active: true,
       stats: { VIT: 83, OAT: 81, CUIS: 83, CONT: 84, PC: 57, PLG: 99 } });

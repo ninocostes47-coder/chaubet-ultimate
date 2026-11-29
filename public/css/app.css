@@ -781,3 +781,22 @@ a.f-row:hover { border-color: var(--line-gold); transform: translateX(3px); back
 .f-row.admin-row { border-color: rgba(244,195,77,.5); background: linear-gradient(90deg, rgba(255,70,50,.14), rgba(244,195,77,.06)); }
 .user-chip.admin .avatar { box-shadow: 0 0 0 2px #f4c34d, 0 0 10px rgba(255,140,60,.6); }
 .f-main .admin-badge { color: #1b1204; font-size: 10px; height: 20px; margin-left: 4px; }
+
+/* ---------- Générateur de cartes ---------- */
+.af-mode { width: 100%; margin-bottom: 12px; }
+.af-mode button { flex: 1; }
+.forge-stage { position: relative; aspect-ratio: 2/3; border-radius: 16px; overflow: hidden; background: #08060b;
+  border: 2px dashed rgba(244,195,77,.35); }
+.forge-stage.over { border-color: var(--gold-2); }
+.forge-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.forge-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 20px; text-align: center; background: #0b0910; }
+.forge-empty[hidden] { display: none; }
+.forge-empty svg { width: 40px; height: 40px; color: var(--gold-2); }
+.forge-empty small { color: var(--muted); font-size: 12px; }
+.af-pick { margin-top: 12px; cursor: pointer; }
+.forge-ctrl { display: grid; gap: 8px; margin-top: 12px; }
+.forge-ctrl[hidden] { display: none; }
+.forge-ctrl label { display: grid; gap: 4px; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.forge-ctrl input[type=range] { width: 100%; accent-color: #f4c34d; }
+.forge-ctrl .link-btn { justify-self: start; }
+#gen-box[hidden], #file-box[hidden] { display: none; }

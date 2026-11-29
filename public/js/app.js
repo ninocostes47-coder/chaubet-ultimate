@@ -960,6 +960,30 @@
     draw();
   }
 
+  // Photo de la personne pour le générateur : réduite (max 1100 px), transparence conservée.
+  async function preparePhoto(file) {
+    if (!/^image\//.test(file.type)) throw new Error('Choisis une image (PNG, JPG, WebP).');
+    const src = await loadImage(file);
+    const k = Math.min(1, 1100 / Math.max(src.width, src.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(src.width * k); cv.height = Math.round(src.height * k);
+    cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
+    const cutout = CardForge.hasTransparency(cv);
+    let blob = await new Promise(r => cv.toBlob(r, 'image/webp', .9));
+    if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => cv.toBlob(r, cutout ? 'image/png' : 'image/jpeg', .9));
+    return { canvas: cv, cutout, data: await fileToB64(blob) };
+  }
+  function loadUrl(url) {
+    return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('Photo introuvable.')); im.src = url; });
+  }
+  async function canvasB64(cv, w, h, q) {
+    let src = cv;
+    if (w) { src = document.createElement('canvas'); src.width = w; src.height = h; const x = src.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, w, h); }
+    let blob = await new Promise(r => src.toBlob(r, 'image/webp', q));
+    if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => src.toBlob(r, 'image/jpeg', q));
+    return fileToB64(blob);
+  }
+
   function adminForm(body) {
     const d = AD.data;
     const c = AD.edit ? d.cards.find(x => x.id === AD.edit) : null;
@@ -968,20 +992,38 @@
     const nations = Object.entries(FLAGS).sort((a, b) => a[1].name.localeCompare(b[1].name, 'fr'));
     const autoRarity = n => { const r = d.rarities.find(x => n >= x.min && n <= x.max); return r ? r.id : (n < 40 ? 'bronze' : 'ultra_brillant'); };
     const isAuto = !c || c.rarity === autoRarity(c.rating);
+    // Mode : « gen » = la carte est fabriquée à partir d'une photo ; « file » = image de carte déjà prête.
+    let mode = !c || c.gen ? 'gen' : 'file';
+    const G = { photo: null, source: null, cutout: false, zoom: 1, x: 0, y: 0, ...(c && c.gen ? c.gen : {}) };
     body.innerHTML = `
       <form class="admin-form panel" id="ad-form" novalidate>
         <div class="af-image">
-          <label class="drop ${c ? 'has' : ''}" id="ad-drop">
-            <input type="file" id="ad-file" accept="image/png,image/jpeg,image/webp" hidden>
-            <img id="ad-prev" src="${c ? c.imageUrl : ''}" alt="" ${c ? '' : 'hidden'}>
-            <span class="drop-txt">${I.pack}<b>${c ? 'Changer l\'image' : 'Choisir l\'image de la carte'}</b><small>Glisse le fichier ici ou touche pour choisir · PNG, JPG ou WebP · format portrait 2:3</small></span>
-          </label>
-          <p class="af-warn" id="ad-warn"></p>
+          <div class="seg af-mode" id="ad-mode"><button type="button" data-m="gen">Créer la carte</button><button type="button" data-m="file">Image déjà prête</button></div>
+          <div id="gen-box">
+            <div class="forge-stage"><canvas id="forge" width="800" height="1200"></canvas>
+              <div class="forge-empty" id="forge-empty">${I.user}<b>Ajoute la photo de la personne</b><small>La carte se dessine toute seule avec les infos du formulaire.</small></div></div>
+            <label class="btn btn-gold btn-block af-pick"><input type="file" id="gen-file" accept="image/png,image/jpeg,image/webp" hidden>${c && c.gen ? 'Changer la photo' : 'Choisir la photo'}</label>
+            <div class="forge-ctrl" id="forge-ctrl">
+              <label>Zoom<input type="range" id="g-zoom" min="0.5" max="2.5" step="0.01" value="${G.zoom}"></label>
+              <label>Gauche / droite<input type="range" id="g-x" min="-1" max="1" step="0.01" value="${G.x}"></label>
+              <label>Haut / bas<input type="range" id="g-y" min="-1" max="1" step="0.01" value="${G.y}"></label>
+              <button type="button" class="link-btn" id="g-reset">Recentrer</button>
+            </div>
+            <p class="af-warn" id="gen-note"></p>
+          </div>
+          <div id="file-box">
+            <label class="drop ${c ? 'has' : ''}" id="ad-drop">
+              <input type="file" id="ad-file" accept="image/png,image/jpeg,image/webp" hidden>
+              <img id="ad-prev" src="${c ? c.imageUrl : ''}" alt="" ${c ? '' : 'hidden'}>
+              <span class="drop-txt">${I.pack}<b>${c ? 'Changer l\'image' : 'Choisir l\'image de la carte'}</b><small>Glisse le fichier ici ou touche pour choisir · PNG, JPG ou WebP · format portrait 2:3</small></span>
+            </label>
+            <p class="af-warn" id="ad-warn"></p>
+          </div>
         </div>
         <div class="af-fields">
           <div class="h3">${c ? 'Modifier · ' + esc(c.name) : 'Nouvelle carte'}</div>
           <div class="af-grid">
-            <div class="field span2"><label for="f-name">Nom (comme sur la carte)</label><input class="input" id="f-name" maxlength="30" value="${esc(c ? c.name : '')}" required></div>
+            <div class="field span2"><label for="f-name">Nom (affiché sur la carte)</label><input class="input" id="f-name" maxlength="30" value="${esc(c ? c.name : '')}" required></div>
             <div class="field"><label for="f-rating">Note générale</label><input class="input" id="f-rating" type="number" min="1" max="99" inputmode="numeric" value="${c ? c.rating : ''}" required></div>
             <div class="field"><label for="f-pos">Poste</label><input class="input" id="f-pos" list="f-pos-list" maxlength="8" value="${esc(c ? c.position : '')}" required autocapitalize="characters"><datalist id="f-pos-list">${positions.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
             <div class="field"><label for="f-nat">Pays</label><select class="select" id="f-nat"><option value="">— Aucun —</option>${nations.map(([k, v]) => `<option value="${k}" ${(c ? c.nation : 'FR') === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
@@ -1000,14 +1042,61 @@
       </form>`;
     let image = null;
     const f = $('#ad-form', body);
-    const preview = () => {
-      const n = Number($('#f-rating', f).value);
-      const sel = $('#f-rar', f).value;
-      const rid = sel === 'auto' ? (n ? autoRarity(n) : null) : sel;
-      $('#ad-preview', f).innerHTML = rid ? `Rareté dans le jeu : ${rpill(rid)}` : '';
+    const canvas = $('#forge', f);
+    const val = id => $(id, f).value;
+    const currentRarity = () => { const n = Number(val('#f-rating')); const sel = val('#f-rar'); return sel === 'auto' ? (n ? autoRarity(n) : null) : sel; };
+    const formInfo = () => ({
+      name: val('#f-name').trim() || 'NOM', rating: val('#f-rating') || '', position: val('#f-pos') || '',
+      rarity: currentRarity() || 'bronze', flagSvg: (FLAGS[val('#f-nat')] || {}).svg || null,
+      stats: Object.fromEntries(STAT_KEYS.map(k => [k, val('#s-' + k)])),
+    });
+    let drawing = false, again = false;
+    const draw = async () => {
+      if (mode !== 'gen' || !G.photo) return;
+      if (drawing) { again = true; return; }
+      drawing = true;
+      try { await CardForge.render(canvas, { ...formInfo(), photo: G.photo, cutout: G.cutout, zoom: G.zoom, x: G.x, y: G.y }); }
+      catch (e) { console.error(e); }
+      drawing = false;
+      if (again) { again = false; draw(); }
     };
-    ['input', 'change'].forEach(ev => f.addEventListener(ev, preview));
-    preview();
+    const showMode = () => {
+      $$('#ad-mode button', f).forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+      $('#gen-box', f).hidden = mode !== 'gen'; $('#file-box', f).hidden = mode !== 'file';
+      $('#forge-empty', f).hidden = !!G.photo; $('#forge-ctrl', f).hidden = !G.photo;
+      draw();
+    };
+    const note = () => {
+      $('#gen-note', f).innerHTML = !G.photo ? 'Conseil : une photo <b>détourée</b> (fond transparent) donne le plus beau résultat. Sur iPhone, appuie longuement sur la personne dans Photos puis « Copier » ou « Partager ».'
+        : G.cutout ? '✓ Photo détourée : la personne est placée devant le décor.' : 'Photo classique : elle se fond dans le haut de la carte. Règle le zoom et la position.';
+    };
+    const preview = () => {
+      const rid = currentRarity();
+      $('#ad-preview', f).innerHTML = rid ? `Rareté dans le jeu : ${rpill(rid)}` : '';
+      draw();
+    };
+    ['input', 'change'].forEach(ev => f.addEventListener(ev, e => { if (!e.target.matches('input[type=file]')) preview(); }));
+    $('#ad-mode', f).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mode = b.dataset.m; showMode(); } });
+    const sliders = { zoom: '#g-zoom', x: '#g-x', y: '#g-y' };
+    for (const [k, sel] of Object.entries(sliders)) $(sel, f).addEventListener('input', e => { G[k] = Number(e.target.value); draw(); });
+    $('#g-reset', f).addEventListener('click', () => { G.zoom = 1; G.x = 0; G.y = 0; for (const [k, sel] of Object.entries(sliders)) $(sel, f).value = G[k]; draw(); });
+    const takePhoto = async file => {
+      if (!file) return;
+      $('#gen-note', f).textContent = 'Préparation de la photo…';
+      try {
+        const p = await preparePhoto(file);
+        G.photo = p.canvas; G.cutout = p.cutout; G.source = p.data;
+        G.zoom = 1; G.x = 0; G.y = 0; for (const [k, sel] of Object.entries(sliders)) $(sel, f).value = G[k];
+        note(); showMode();
+      } catch (e) { $('#gen-note', f).textContent = e.message; }
+    };
+    $('#gen-file', f).addEventListener('change', e => takePhoto(e.target.files[0]));
+    const stage = $('.forge-stage', f);
+    stage.addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('over'); });
+    stage.addEventListener('dragleave', () => stage.classList.remove('over'));
+    stage.addEventListener('drop', e => { e.preventDefault(); stage.classList.remove('over'); takePhoto(e.dataTransfer.files[0]); });
+    // Carte déjà générée : on recharge sa photo d'origine pour pouvoir la redessiner.
+    if (c && c.gen && c.sourceUrl) loadUrl(c.sourceUrl).then(im => { G.photo = im; note(); showMode(); }).catch(() => { $('#gen-note', f).textContent = 'Photo d\'origine introuvable : choisis à nouveau la photo.'; });
     const take = async file => {
       if (!file) return;
       $('#ad-warn', f).textContent = 'Préparation de l\'image…';
@@ -1023,18 +1112,31 @@
     drop.addEventListener('dragleave', () => drop.classList.remove('over'));
     drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); take(e.dataTransfer.files[0]); });
     $('#ad-cancel', f).addEventListener('click', () => { if (c) { AD.edit = null; AD.tab = 'cards'; } viewAdmin(); });
+    note(); preview(); showMode();
     f.addEventListener('submit', async e => {
       e.preventDefault();
       const err = $('#ad-err', f); err.textContent = '';
-      if (!c && !image) { err.textContent = 'Ajoute l\'image de la carte.'; return; }
       const payload = {
-        name: $('#f-name', f).value, rating: Number($('#f-rating', f).value), position: $('#f-pos', f).value,
-        nation: $('#f-nat', f).value, rarity: $('#f-rar', f).value, active: $('#f-active', f).checked,
-        stats: Object.fromEntries(STAT_KEYS.map(k => [k, Number($('#s-' + k, f).value)])),
+        name: val('#f-name'), rating: Number(val('#f-rating')), position: val('#f-pos'),
+        nation: val('#f-nat'), rarity: val('#f-rar'), active: $('#f-active', f).checked,
+        stats: Object.fromEntries(STAT_KEYS.map(k => [k, Number(val('#s-' + k))])),
       };
-      if ($('#s-VIT', f).value === '' || STAT_KEYS.some(k => $('#s-' + k, f).value === '')) { err.textContent = 'Remplis les 6 statistiques.'; return; }
-      if (image) payload.image = { full: image.full, thumb: image.thumb };
-      const btn = $('button[type=submit]', f); btn.disabled = true; btn.textContent = 'Enregistrement…';
+      if (!payload.name.trim()) { err.textContent = 'Indique le nom.'; return; }
+      if (STAT_KEYS.some(k => val('#s-' + k) === '') || !val('#f-rating')) { err.textContent = 'Remplis la note et les 6 statistiques.'; return; }
+      const btn = $('button[type=submit]', f);
+      if (mode === 'gen') {
+        if (!G.photo) { err.textContent = 'Ajoute la photo de la personne.'; return; }
+        btn.disabled = true; btn.textContent = 'Fabrication de la carte…';
+        while (drawing) await new Promise(r => setTimeout(r, 50));
+        await CardForge.render(canvas, { ...formInfo(), photo: G.photo, cutout: G.cutout, zoom: G.zoom, x: G.x, y: G.y });
+        payload.image = { full: { data: await canvasB64(canvas, 0, 0, .9) }, thumb: { data: await canvasB64(canvas, 360, 540, .85) } };
+        payload.gen = { zoom: G.zoom, x: G.x, y: G.y, cutout: G.cutout };
+        if (G.source) payload.source = { data: G.source };
+      } else {
+        if (!c && !image) { err.textContent = 'Ajoute l\'image de la carte.'; return; }
+        if (image) payload.image = { full: image.full, thumb: image.thumb };
+      }
+      btn.disabled = true; btn.textContent = 'Enregistrement…';
       try {
         await api(c ? '/api/admin/cards/' + encodeURIComponent(c.id) : '/api/admin/cards', payload);
         await loadCatalogue();

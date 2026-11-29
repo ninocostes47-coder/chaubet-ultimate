@@ -178,9 +178,9 @@ async function handleApi(pool, req, res, route) {
     needUser();
     if (!admin.isAdmin(user)) throw new api.HttpError(403, 'Réservé à l\'administrateur.');
     if (method === 'GET' && route === '/api/admin/cards') return sendJson(req, res, 200, await admin.listCards(pool));
-    if (method === 'POST' && route === '/api/admin/cards') return sendJson(req, res, 201, await admin.createCard(pool, await readJson(req, 8 * 1024 * 1024)));
+    if (method === 'POST' && route === '/api/admin/cards') return sendJson(req, res, 201, await admin.createCard(pool, await readJson(req, 14 * 1024 * 1024)));
     const m = route.match(/^\/api\/admin\/cards\/([a-z0-9-]{1,60})$/);
-    if (method === 'POST' && m) return sendJson(req, res, 200, await admin.updateCard(pool, m[1], await readJson(req, 8 * 1024 * 1024)));
+    if (method === 'POST' && m) return sendJson(req, res, 200, await admin.updateCard(pool, m[1], await readJson(req, 14 * 1024 * 1024)));
     if (method === 'POST' && route === '/api/admin/weights') return sendJson(req, res, 200, await admin.saveWeights(pool, await readJson(req)));
     throw new api.HttpError(404, 'Route inconnue.');
   }
@@ -230,7 +230,7 @@ async function start() {
         if (!img) return send(res, 404, 'Introuvable', { 'Content-Type': 'text/plain; charset=utf-8' });
         return send(res, 200, req.method === 'HEAD' ? null : img.data, { 'Content-Type': img.mime, 'Cache-Control': 'public, max-age=31536000, immutable' });
       }
-      const im = u.pathname.match(/^\/img\/cards\/([a-z0-9-]{1,60})\/(full|thumb)$/);
+      const im = u.pathname.match(/^\/img\/cards\/([a-z0-9-]{1,60})\/(full|thumb|source)$/);
       if (im) {
         const img = await admin.getImage(pool, im[1], im[2]);
         if (!img) return send(res, 404, 'Introuvable', { 'Content-Type': 'text/plain; charset=utf-8' });
