@@ -64,12 +64,14 @@ test('CHAUBET ULTIMATE — API complète', { skip, timeout: 120_000 }, async t =
   const A = new Client();
   let userA;
 
-  await t.test('catalogue public des 23 cartes, sans connexion', async () => {
+  await t.test('catalogue public des 25 cartes, sans connexion', async () => {
     const r = await new Client().get('/api/cards');
     assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.data.cards.length, 23);
+    assert.strictEqual(r.data.cards.length, 25);
     const by = Object.fromEntries(r.data.cards.map(c => [c.id, c]));
     assert.strictEqual(by.amine.rarity, 'rouge');
+    assert.strictEqual(by.sacha.nation, 'DE'); assert.strictEqual(by.sacha.rating, 86);
+    assert.strictEqual(by.soueba.rarity, 'bleu'); assert.strictEqual(by.nono.rarity, 'rouge');
     assert.strictEqual(by.aristide.rarity, 'bleu');
     assert.strictEqual(by.elom.rarity, 'bronze');
     assert.strictEqual(by.thomas.rarity, 'or_brillant');
@@ -184,7 +186,7 @@ test('CHAUBET ULTIMATE — API complète', { skip, timeout: 120_000 }, async t =
     assert.strictEqual(p.username, 'Alice');
     assert.strictEqual(p.totalCards, coll.reduce((s, c) => s + c.quantity, 0));
     assert.strictEqual(p.distinctCards, coll.length);
-    assert.strictEqual(p.catalogSize, 23);
+    assert.strictEqual(p.catalogSize, 25);
     assert.strictEqual(p.boostersOpened, 3 + 1 + 2 + 1);
     assert.ok(p.rarestCardId && coll.some(c => c.cardId === p.rarestCardId));
     assert.ok(p.recentOpenings.length >= 1 && p.recentOpenings[0].cards.length === 5);

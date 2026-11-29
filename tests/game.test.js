@@ -53,7 +53,7 @@ test('consommer tient compte de la régénération accumulée', () => {
 
 test('probabilités : poids par rareté, indépendants du nombre de cartes', () => {
   const cards = loadCardFile(path.join(__dirname, '..'));
-  assert.strictEqual(cards.length, 23);
+  assert.strictEqual(cards.length, 25);
   const groups = groupByRarity(cards);
   const odds = effectiveOdds(groups);
   const sum = Object.values(odds).reduce((a, b) => a + b, 0);
