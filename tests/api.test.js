@@ -408,6 +408,28 @@ test('CHAUBET ULTIMATE — API complète', { skip, timeout: 120_000 }, async t =
     assert.strictEqual((await C.get('/api/me')).data.user.isAdmin, false);
   });
 
+  await t.test('admin : supprimer une carte (collections comprises, jamais recréée)', async () => {
+    // Alice possède des cartes ; on supprime l'une d'elles
+    const owned = (await A.get('/api/collection')).data.owned;
+    const victim = owned.find(o => o.cardId !== 'thomas').cardId;
+    const C = new Client(); await C.post('/api/auth/login', { username: 'Chloé', password: 'motdepasse' });
+    assert.strictEqual((await C.post('/api/admin/cards/' + victim + '/delete', { confirm: victim })).status, 403);
+    assert.strictEqual((await A.post('/api/admin/cards/' + victim + '/delete', {})).status, 400);
+    const r = await A.post('/api/admin/cards/' + victim + '/delete', { confirm: victim });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.data));
+    assert.ok(r.data.playersAffected >= 1);
+    assert.ok(!(await new Client().get('/api/cards')).data.cards.some(c => c.id === victim));
+    assert.ok(!(await A.get('/api/collection')).data.owned.some(o => o.cardId === victim));
+    assert.strictEqual((await A.get('/api/profile')).status, 200);
+    assert.strictEqual((await A.post('/api/admin/cards/' + victim + '/delete', { confirm: victim })).status, 404);
+    // après redémarrage, data/cards.json ne la recrée pas
+    await stopServer(); await startServer();
+    assert.ok(!(await new Client().get('/api/cards')).data.cards.some(c => c.id === victim));
+    // et les boosters fonctionnent toujours
+    await db.query('UPDATE booster_stock SET available = 1 WHERE user_id = $1', [userA.id]);
+    assert.strictEqual((await A.post('/api/boosters/open', { requestKey: key() })).status, 200);
+  });
+
   await t.test('persistance après redémarrage du serveur', async () => {
     const before = (await A.get('/api/collection')).data.owned;
     await stopServer();

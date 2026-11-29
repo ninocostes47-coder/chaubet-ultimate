@@ -185,6 +185,8 @@ async function handleApi(pool, req, res, route) {
     }
     if (method === 'GET' && route === '/api/admin/cards') return sendJson(req, res, 200, await admin.listCards(pool));
     if (method === 'POST' && route === '/api/admin/cards') return sendJson(req, res, 201, await admin.createCard(pool, await readJson(req, 14 * 1024 * 1024)));
+    const dm = route.match(/^\/api\/admin\/cards\/([a-z0-9-]{1,60})\/delete$/);
+    if (method === 'POST' && dm) return sendJson(req, res, 200, await admin.deleteCard(pool, dm[1], await readJson(req)));
     const m = route.match(/^\/api\/admin\/cards\/([a-z0-9-]{1,60})$/);
     if (method === 'POST' && m) return sendJson(req, res, 200, await admin.updateCard(pool, m[1], await readJson(req, 14 * 1024 * 1024)));
     if (method === 'POST' && route === '/api/admin/weights') return sendJson(req, res, 200, await admin.saveWeights(pool, await readJson(req)));

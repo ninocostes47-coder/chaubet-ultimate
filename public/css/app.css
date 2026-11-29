@@ -801,3 +801,10 @@ a.f-row:hover { border-color: var(--line-gold); transform: translateX(3px); back
 .forge-ctrl .link-btn { justify-self: start; }
 #gen-box[hidden], #file-box[hidden] { display: none; }
 .seg.admin-tabs { flex-wrap: wrap; overflow: visible; }
+
+.af-danger { display: flex; gap: 14px; align-items: center; justify-content: space-between; margin-top: 22px; padding: 14px; border-radius: 14px;
+  border: 1px solid rgba(255,48,72,.35); background: rgba(255,48,72,.06); }
+.af-danger b { display: block; color: #ff7a8a; font-size: 14px; margin-bottom: 4px; }
+.af-danger span { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.af-danger .btn { flex-shrink: 0; }
+@media (max-width: 560px) { .af-danger { flex-direction: column; align-items: stretch; } }

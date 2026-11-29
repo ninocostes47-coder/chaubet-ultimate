@@ -1039,6 +1039,10 @@
             <button class="btn btn-gold" type="submit">${c ? 'Enregistrer les modifications' : 'Ajouter la carte'}</button>
             <button class="btn btn-ghost" type="button" id="ad-cancel">${c ? 'Annuler' : 'Vider le formulaire'}</button>
           </div>
+          ${c ? `<div class="af-danger">
+            <div><b>Supprimer cette carte</b><span>${c.players ? `Elle disparaît du jeu et de la collection ${c.players > 1 ? `des ${c.players} joueurs qui l'ont` : 'du joueur qui l\'a'} (${c.copies} exemplaire${c.copies > 1 ? 's' : ''}).` : 'Aucun joueur ne l\'a encore : elle disparaît simplement du jeu.'} Impossible d'annuler. Pour seulement l'enlever des boosters, décoche plutôt « Carte en jeu ».</span></div>
+            <button class="btn btn-ghost btn-sm" type="button" id="ad-delete">Supprimer</button>
+          </div>` : ''}
         </div>
       </form>`;
     let image = null;
@@ -1113,6 +1117,22 @@
     drop.addEventListener('dragleave', () => drop.classList.remove('over'));
     drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); take(e.dataTransfer.files[0]); });
     $('#ad-cancel', f).addEventListener('click', () => { if (c) { AD.edit = null; AD.tab = 'cards'; } viewAdmin(); });
+    const del = $('#ad-delete', f);
+    if (del) del.addEventListener('click', async () => {
+      if (!del.dataset.confirm) {
+        del.dataset.confirm = '1'; del.classList.add('btn-red');
+        del.textContent = `Oui, supprimer ${c.name} définitivement`;
+        setTimeout(() => { if (del.isConnected && del.dataset.confirm) { delete del.dataset.confirm; del.classList.remove('btn-red'); del.textContent = 'Supprimer'; } }, 6000);
+        return;
+      }
+      del.disabled = true; del.textContent = 'Suppression…';
+      try {
+        const r = await api('/api/admin/cards/' + encodeURIComponent(c.id) + '/delete', { confirm: c.id });
+        await loadCatalogue(); S.collection = null;
+        toast(`${r.name} a été supprimée${r.playersAffected ? ` (retirée de ${r.playersAffected} collection${r.playersAffected > 1 ? 's' : ''})` : ''}.`, 'ok');
+        AD.edit = null; AD.tab = 'cards'; viewAdmin();
+      } catch (ex) { toast(ex.message, 'err'); del.disabled = false; }
+    });
     note(); preview(); showMode();
     f.addEventListener('submit', async e => {
       e.preventDefault();
