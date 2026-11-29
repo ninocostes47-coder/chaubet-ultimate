@@ -13,6 +13,7 @@ const api = require('./lib/api');
 const auth = require('./lib/auth');
 const admin = require('./lib/admin');
 const friends = require('./lib/friends');
+const avatars = require('./lib/avatars');
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
@@ -148,8 +149,17 @@ async function handleApi(pool, req, res, route) {
   }
   if (method === 'GET' && route === '/api/me') {
     const me = await api.me(pool, user);
-    if (me.user) { me.user.isAdmin = admin.isAdmin(user); me.user.pendingFriends = await friends.pendingCount(pool, user); }
+    if (me.user) {
+      me.user.isAdmin = admin.isAdmin(user);
+      me.user.pendingFriends = await friends.pendingCount(pool, user);
+      me.user.avatarUrl = (await avatars.avatarMap(pool, [user.id]))[String(user.id)] || null;
+    }
     return sendJson(req, res, 200, me);
+  }
+  if (method === 'POST' && route === '/api/me/avatar') {
+    needUser();
+    rateLimit('av:' + user.id, 20, 600_000);
+    return sendJson(req, res, 200, await avatars.save(pool, user, await readJson(req, 1024 * 1024)));
   }
   if (route === '/api/friends' || route.startsWith('/api/friends/')) {
     needUser();
@@ -214,6 +224,12 @@ async function start() {
     try {
       if (u.pathname === '/healthz') return send(res, 200, 'ok', { 'Content-Type': 'text/plain' });
       if (u.pathname.startsWith('/api/')) return await handleApi(pool, req, res, u.pathname);
+      const am = u.pathname.match(/^\/img\/avatars\/(\d{1,18})$/);
+      if (am) {
+        const img = await avatars.get(pool, am[1]);
+        if (!img) return send(res, 404, 'Introuvable', { 'Content-Type': 'text/plain; charset=utf-8' });
+        return send(res, 200, req.method === 'HEAD' ? null : img.data, { 'Content-Type': img.mime, 'Cache-Control': 'public, max-age=31536000, immutable' });
+      }
       const im = u.pathname.match(/^\/img\/cards\/([a-z0-9-]{1,60})\/(full|thumb)$/);
       if (im) {
         const img = await admin.getImage(pool, im[1], im[2]);

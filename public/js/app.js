@@ -239,7 +239,7 @@
           ${miniPack()}<span class="pp-count">${n}<span class="muted" style="font-size:13px">/${S.boosters ? S.boosters.max : 5}</span></span>
           <span class="pp-timer" data-timer="short"></span>
         </a>
-        <a class="user-chip ${path === '/profil' ? 'active' : ''}" href="#/profil" title="Mon profil"><span class="avatar">${esc(S.user.username[0].toUpperCase())}</span><span>${esc(S.user.username)}</span></a>`;
+        <a class="user-chip ${path === '/profil' ? 'active' : ''} ${S.user.isAdmin ? 'admin' : ''}" href="#/profil" title="Mon profil"><span class="avatar">${S.user.avatarUrl ? `<img src="${esc(S.user.avatarUrl)}" alt="">` : esc(S.user.username[0].toUpperCase())}</span><span>${esc(S.user.username)}</span></a>`;
     } else {
       right.innerHTML = `<a class="btn btn-ghost btn-sm" href="#/connexion">Connexion</a>`;
     }
@@ -619,9 +619,15 @@
     const p = view(`
       <div class="page-head"><div><div class="eyebrow">Profil du joueur</div><h1 class="title">Mon <span class="gold">profil</span></h1></div></div>
       <div class="profile-grid">
-        <div class="panel profile-card">
-          <div class="p-head"><div class="p-avatar">${esc(d.username[0].toUpperCase())}</div>
-            <div><div class="p-name">${esc(d.username)}</div><div class="p-since">Joueur depuis le ${fmtDate(d.memberSince)}</div></div></div>
+        <div class="panel profile-card ${d.isAdmin ? 'admin-theme' : ''}">
+          <div class="p-head">
+            <label class="p-avatar-wrap" title="Changer ma photo de profil">
+              ${avatarOf({ username: d.username, avatarUrl: d.avatarUrl, isAdmin: d.isAdmin }, 'xl')}
+              <span class="p-avatar-edit">Photo</span>
+              <input type="file" id="av-file" accept="image/png,image/jpeg,image/webp" hidden>
+            </label>
+            <div><div class="p-name">${esc(d.username)}</div>${d.isAdmin ? adminBadge : ''}<div class="p-since">Joueur depuis le ${fmtDate(d.memberSince)}</div>
+              ${d.avatarUrl ? '<button class="link-btn" id="av-remove">Retirer ma photo</button>' : ''}</div></div>
           <div class="p-stats">
             <div class="stat"><b>${d.boosters.available}<span class="muted" style="font-size:18px">/${d.boosters.max}</span></b><span>Boosters dispo</span></div>
             <div class="stat"><b>${d.boostersOpened}</b><span>Boosters ouverts</span></div>
@@ -658,6 +664,19 @@
         </div>
       </div>`);
     bindTiles(p);
+    $('#av-file', p).addEventListener('change', async e => {
+      const file = e.target.files[0]; if (!file) return;
+      try {
+        const data = await prepareAvatar(file);
+        const r = await api('/api/me/avatar', { image: { data } });
+        S.user.avatarUrl = r.avatarUrl; toast('Photo de profil mise à jour.', 'ok'); viewProfile();
+      } catch (ex) { toast(ex.message, 'err'); }
+    });
+    const rmAv = $('#av-remove', p);
+    if (rmAv) rmAv.addEventListener('click', async () => {
+      try { await api('/api/me/avatar', { remove: true }); S.user.avatarUrl = null; toast('Photo retirée.', 'ok'); viewProfile(); }
+      catch (ex) { toast(ex.message, 'err'); }
+    });
     $('#logout', p).addEventListener('click', async () => {
       try { await api('/api/auth/logout', {}); } catch (_) { /* rien */ }
       S.user = null; S.collection = null; setBoosters(null);
@@ -714,7 +733,27 @@
   }
 
   // ---------- Amis ----------
-  const avatarOf = name => `<span class="f-avatar" style="--h:${[...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7)}">${esc(name[0].toUpperCase())}</span>`;
+  const hueOf = name => [...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
+  // p = { username, avatarUrl, isAdmin } ; cls = classes supplémentaires (big, xl…)
+  const avatarOf = (p, cls = '') => {
+    if (typeof p === 'string') p = { username: p };
+    return `<span class="f-avatar ${cls} ${p.isAdmin ? 'is-admin' : ''}" style="--h:${hueOf(p.username)}">${p.avatarUrl
+      ? `<img src="${esc(p.avatarUrl)}" alt="" loading="lazy">` : esc(p.username[0].toUpperCase())}${p.isAdmin ? '<i class="crown-pin"></i>' : ''}</span>`;
+  };
+  const adminBadge = '<span class="admin-badge"><i></i>Admin</span>';
+
+  // Photo de profil : recadrage carré au centre et réduction dans le navigateur.
+  async function prepareAvatar(file) {
+    if (!/^image\//.test(file.type)) throw new Error('Choisis une image (PNG, JPG, WebP).');
+    const src = await loadImage(file);
+    const side = Math.min(src.width, src.height);
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+    const ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, (src.width - side) / 2, (src.height - side) / 2, side, side, 0, 0, 256, 256);
+    let blob = await new Promise(r => cv.toBlob(r, 'image/webp', .86));
+    if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .88));
+    return fileToB64(blob);
+  }
 
   async function refreshPending() {
     try { const d = await api('/api/me'); if (d.user && S.user) { S.user.pendingFriends = d.user.pendingFriends; renderChrome(); } } catch (_) { /* rien */ }
@@ -735,16 +774,16 @@
         <div class="form-error" id="f-err" role="alert"></div>
       </form>
       ${d.incoming.length ? `<div class="panel f-section"><div class="h3">Demandes reçues · ${d.incoming.length}</div>
-        <div class="f-list">${d.incoming.map(r => `<div class="f-row">${avatarOf(r.username)}<div class="f-main"><b>${esc(r.username)}</b><span>veut devenir ton ami</span></div>
+        <div class="f-list">${d.incoming.map(r => `<div class="f-row">${avatarOf(r)}<div class="f-main"><b>${esc(r.username)}${r.isAdmin ? ' ' + adminBadge : ''}</b><span>veut devenir ton ami</span></div>
           <div class="f-actions"><button class="btn btn-gold btn-sm" data-accept="${r.requestId}">Accepter</button><button class="btn btn-ghost btn-sm" data-decline="${r.requestId}">Refuser</button></div></div>`).join('')}</div></div>` : ''}
       <div class="panel f-section">
         <div class="h3">Classement</div>
         ${d.friends.length ? '' : `<p class="muted" style="margin:0 0 14px">Tu n'as pas encore d'amis ici. Envoie une demande avec le pseudo d'un ami : dès qu'il accepte, il apparaît dans ce classement.</p>`}
         <div class="f-list">${ranking.map((f, i) => {
           const rare = f.rarestCardId && S.cardMap[f.rarestCardId];
-          return `<${f.isMe ? 'div' : 'a'} class="f-row f-rank ${f.isMe ? 'me' : ''}" ${f.isMe ? '' : `href="#/amis/${encodeURIComponent(f.username)}"`}>
-            <span class="f-pos ${i < 3 ? 'top' + (i + 1) : ''}">${i + 1}</span>${avatarOf(f.username)}
-            <div class="f-main"><b>${esc(f.username)}${f.isMe ? ' <em>(toi)</em>' : ''}</b>
+          return `<${f.isMe ? 'div' : 'a'} class="f-row f-rank ${f.isMe ? 'me' : ''} ${f.isAdmin ? 'admin-row' : ''}" ${f.isMe ? '' : `href="#/amis/${encodeURIComponent(f.username)}"`}>
+            <span class="f-pos ${i < 3 ? 'top' + (i + 1) : ''}">${i + 1}</span>${avatarOf(f)}
+            <div class="f-main"><b>${esc(f.username)}${f.isAdmin ? ' ' + adminBadge : ''}${f.isMe ? ' <em>(toi)</em>' : ''}</b>
               <div class="f-bar"><i style="width:${f.completion}%"></i></div>
               <span>${f.distinct}/${d.catalogSize} cartes · ${f.total} obtenues · ${f.boostersOpened} boosters</span></div>
             <span class="f-pct">${String(f.completion).replace('.', ',')}%</span>
@@ -753,7 +792,7 @@
           </${f.isMe ? 'div' : 'a'}>`;
         }).join('')}</div>
       </div>
-      ${d.outgoing.length ? `<div class="panel f-section"><div class="h3">Demandes envoyées</div><div class="f-list">${d.outgoing.map(r => `<div class="f-row">${avatarOf(r.username)}<div class="f-main"><b>${esc(r.username)}</b><span>en attente de réponse</span></div>
+      ${d.outgoing.length ? `<div class="panel f-section"><div class="h3">Demandes envoyées</div><div class="f-list">${d.outgoing.map(r => `<div class="f-row">${avatarOf(r)}<div class="f-main"><b>${esc(r.username)}</b><span>en attente de réponse</span></div>
         <div class="f-actions"><button class="btn btn-ghost btn-sm" data-cancel="${esc(r.username)}">Annuler</button></div></div>`).join('')}</div></div>` : ''}`);
     const form = $('#f-add', p);
     form.addEventListener('submit', async e => {
@@ -790,9 +829,9 @@
     const onlyMe = S.cards.filter(c => S.collection.has(c.id) && !theirs.has(c.id)).length;
     const p = view(`
       <a class="back-link" href="#/amis">← Mes amis</a>
-      <div class="panel f-hero">
-        ${avatarOf(d.username).replace('f-avatar', 'f-avatar big')}
-        <div class="f-hero-main"><div class="eyebrow">Collection de</div><div class="p-name">${esc(d.username)}</div>
+      <div class="panel f-hero ${d.isAdmin ? 'admin-theme' : ''}">
+        ${avatarOf(d, 'big')}
+        <div class="f-hero-main"><div class="eyebrow">Collection de</div><div class="p-name">${esc(d.username)}</div>${d.isAdmin ? adminBadge : ''}
           <div class="f-bar" style="margin-top:10px"><i style="width:${d.completion}%"></i></div></div>
         <div class="stat-row f-stats">
           <div class="stat"><b>${String(d.completion).replace('.', ',')}%</b><span>Collection</span></div>

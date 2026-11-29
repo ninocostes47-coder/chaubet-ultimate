@@ -336,6 +336,33 @@ test('CHAUBET ULTIMATE — API complète', { skip, timeout: 120_000 }, async t =
     assert.strictEqual((await new Client().get('/api/friends')).status, 401);
   });
 
+  await t.test('photo de profil et marque admin', async () => {
+    const PNG1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    assert.strictEqual((await A.post('/api/me/avatar', { image: { data: 'aGVsbG8=' } })).status, 400);
+    const r = await A.post('/api/me/avatar', { image: { data: PNG1 } });
+    assert.strictEqual(r.status, 200);
+    assert.match(r.data.avatarUrl, /^\/img\/avatars\/\d+\?v=/);
+    const img = await fetch(BASE + r.data.avatarUrl);
+    assert.strictEqual(img.status, 200); assert.strictEqual(img.headers.get('content-type'), 'image/png');
+    const me = (await A.get('/api/me')).data.user;
+    assert.strictEqual(me.avatarUrl, r.data.avatarUrl);
+    const prof = (await A.get('/api/profile')).data;
+    assert.strictEqual(prof.isAdmin, true); assert.strictEqual(prof.avatarUrl, r.data.avatarUrl);
+    const B = new Client(); await B.post('/api/auth/login', { username: 'Bob', password: 'bobbob1' });
+    await B.post('/api/friends/request', { username: 'Alice' });
+    const inc = (await A.get('/api/friends')).data.incoming[0];
+    await A.post('/api/friends/respond', { requestId: inc.requestId, accept: true });
+    const fb = (await B.get('/api/friends')).data;
+    const alice = fb.friends.find(f => f.username === 'Alice');
+    assert.strictEqual(alice.isAdmin, true); assert.strictEqual(alice.avatarUrl, r.data.avatarUrl);
+    assert.strictEqual(fb.me.isAdmin, false); assert.strictEqual(fb.me.avatarUrl, null);
+    const fc = (await B.get('/api/friends/u/Alice')).data;
+    assert.strictEqual(fc.isAdmin, true);
+    assert.strictEqual((await A.post('/api/me/avatar', { remove: true })).data.avatarUrl, null);
+    assert.strictEqual((await fetch(BASE + r.data.avatarUrl)).status, 404);
+    assert.strictEqual((await new Client().post('/api/me/avatar', { image: { data: PNG1 } })).status, 401);
+  });
+
   await t.test('persistance après redémarrage du serveur', async () => {
     const before = (await A.get('/api/collection')).data.owned;
     await stopServer();
