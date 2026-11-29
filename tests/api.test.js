@@ -295,6 +295,47 @@ test('CHAUBET ULTIMATE — API complète', { skip, timeout: 120_000 }, async t =
     assert.ok(cards.find(c => c.id === 'jean-dupont'));
   });
 
+  await t.test('amis : demande, acceptation, collection visible seulement entre amis', async () => {
+    const B = new Client();
+    await B.post('/api/auth/register', { username: 'Bob', password: 'bobbob1' });
+    assert.strictEqual((await B.get('/api/friends/u/Alice')).status, 403);
+    assert.strictEqual((await B.post('/api/friends/request', { username: 'inconnu' })).status, 404);
+    assert.strictEqual((await B.post('/api/friends/request', { username: 'bob' })).status, 400);
+    const r = await B.post('/api/friends/request', { username: 'alice' });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.data.status, 'pending');
+    assert.strictEqual((await B.post('/api/friends/request', { username: 'Alice' })).status, 409);
+    assert.strictEqual((await A.get('/api/me')).data.user.pendingFriends, 1);
+    let la = (await A.get('/api/friends')).data;
+    assert.strictEqual(la.incoming.length, 1);
+    assert.strictEqual(la.incoming[0].username, 'Bob');
+    // une tierce personne ne peut pas répondre à la place d'Alice
+    const C = new Client(); await C.post('/api/auth/login', { username: 'Chloé', password: 'motdepasse' });
+    assert.strictEqual((await C.post('/api/friends/respond', { requestId: la.incoming[0].requestId, accept: true })).status, 404);
+    assert.strictEqual((await A.post('/api/friends/respond', { requestId: la.incoming[0].requestId, accept: true })).status, 200);
+    la = (await A.get('/api/friends')).data;
+    assert.strictEqual(la.friends.length, 1);
+    assert.strictEqual(la.friends[0].username, 'Bob');
+    assert.ok(la.me.distinct > 0);
+    const fc = await B.get('/api/friends/u/Alice');
+    assert.strictEqual(fc.status, 200);
+    const mine = (await A.get('/api/collection')).data.owned;
+    assert.strictEqual(fc.data.owned.length, mine.length);
+    assert.strictEqual((await C.get('/api/friends/u/Alice')).status, 403);
+    // demande croisée = acceptation automatique
+    await C.post('/api/friends/request', { username: 'Bob' });
+    const cross = await B.post('/api/friends/request', { username: 'Chloé' });
+    assert.strictEqual(cross.data.status, 'accepted');
+    assert.strictEqual((await B.get('/api/friends')).data.friends.length, 2);
+    // refus et retrait
+    await C.post('/api/friends/request', { username: 'Alice' });
+    const inc = (await A.get('/api/friends')).data.incoming[0];
+    await A.post('/api/friends/respond', { requestId: inc.requestId, accept: false });
+    assert.strictEqual((await A.get('/api/friends')).data.incoming.length, 0);
+    assert.strictEqual((await B.post('/api/friends/remove', { username: 'Alice' })).status, 200);
+    assert.strictEqual((await B.get('/api/friends/u/Alice')).status, 403);
+    assert.strictEqual((await new Client().get('/api/friends')).status, 401);
+  });
+
   await t.test('persistance après redémarrage du serveur', async () => {
     const before = (await A.get('/api/collection')).data.owned;
     await stopServer();

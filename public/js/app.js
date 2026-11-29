@@ -63,6 +63,7 @@
     coll: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="11" height="16" rx="2"/><path d="M17 4.5 20.5 6a1 1 0 0 1 .5 1.3L16 19"/><path d="M7 2.5h8"/></svg>',
     cards: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+    friends: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.9-3.6 3.4-5.5 6.5-5.5s5.6 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 5.4"/></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -213,20 +214,24 @@
     { path: '/booster', label: 'Ouvrir un booster', short: 'Booster', icon: 'pack', center: true },
     { path: '/collection', label: 'Ma collection', short: 'Collection', icon: 'coll' },
     { path: '/catalogue', label: 'Cartes', short: 'Cartes', icon: 'cards' },
-    { path: '/profil', label: 'Mon profil', short: 'Profil', icon: 'user' },
+    { path: '/amis', label: 'Amis', short: 'Amis', icon: 'friends' },
+    { path: '/profil', label: 'Mon profil', short: 'Profil', icon: 'user', desktopOnly: true },
   ];
 
   function currentPath() { return (location.hash.replace(/^#/, '').split('?')[0]) || '/'; }
 
   function renderChrome() {
     const path = currentPath();
+    const section = '/' + (path.split('/')[1] || '');
+    const pending = S.user ? (S.user.pendingFriends || 0) : 0;
+    const badge = r => r.path === '/amis' && pending ? `<span class="nav-badge">${pending}</span>` : '';
     $('#nav-desktop').innerHTML = ROUTES.map(r =>
-      `<a class="nav-link ${r.path === path ? 'active' : ''}" href="#${r.path}">${r.label}</a>`).join('')
+      `<a class="nav-link ${r.path === section ? 'active' : ''}" href="#${r.path}">${r.label}${badge(r)}</a>`).join('')
       + (S.user && S.user.isAdmin ? `<a class="nav-link nav-admin ${path === '/admin' ? 'active' : ''}" href="#/admin">Admin</a>` : '');
     const n = S.boosters ? S.boosters.available : 0;
-    $('#tabbar').innerHTML = ROUTES.map(r => r.center
-      ? `<a class="tab tab-center ${r.path === path ? 'active' : ''}" href="#${r.path}" aria-label="${r.label}"><span class="tab-orb">${I[r.icon]}</span>${S.user && n ? `<span class="tab-badge">${n}</span>` : ''}<span class="lbl">${r.short}</span></a>`
-      : `<a class="tab ${r.path === path ? 'active' : ''}" href="#${r.path}">${I[r.icon]}<span>${r.short || r.label}</span></a>`).join('');
+    $('#tabbar').innerHTML = ROUTES.filter(r => !r.desktopOnly).map(r => r.center
+      ? `<a class="tab tab-center ${r.path === section ? 'active' : ''}" href="#${r.path}" aria-label="${r.label}"><span class="tab-orb">${I[r.icon]}</span>${S.user && n ? `<span class="tab-badge">${n}</span>` : ''}<span class="lbl">${r.short}</span></a>`
+      : `<a class="tab ${r.path === section ? 'active' : ''}" href="#${r.path}">${I[r.icon]}${r.path === '/amis' && pending ? `<span class="tab-dot">${pending}</span>` : ''}<span>${r.short || r.label}</span></a>`).join('');
     const right = $('#topbar-right');
     if (S.user) {
       right.innerHTML = `
@@ -234,7 +239,7 @@
           ${miniPack()}<span class="pp-count">${n}<span class="muted" style="font-size:13px">/${S.boosters ? S.boosters.max : 5}</span></span>
           <span class="pp-timer" data-timer="short"></span>
         </a>
-        <a class="user-chip" href="#/profil"><span class="avatar">${esc(S.user.username[0].toUpperCase())}</span><span>${esc(S.user.username)}</span></a>`;
+        <a class="user-chip ${path === '/profil' ? 'active' : ''}" href="#/profil" title="Mon profil"><span class="avatar">${esc(S.user.username[0].toUpperCase())}</span><span>${esc(S.user.username)}</span></a>`;
     } else {
       right.innerHTML = `<a class="btn btn-ghost btn-sm" href="#/connexion">Connexion</a>`;
     }
@@ -708,6 +713,126 @@
     $('#a-user').focus({ preventScroll: true });
   }
 
+  // ---------- Amis ----------
+  const avatarOf = name => `<span class="f-avatar" style="--h:${[...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7)}">${esc(name[0].toUpperCase())}</span>`;
+
+  async function refreshPending() {
+    try { const d = await api('/api/me'); if (d.user && S.user) { S.user.pendingFriends = d.user.pendingFriends; renderChrome(); } } catch (_) { /* rien */ }
+  }
+
+  async function viewFriends() {
+    app.innerHTML = '<div class="loader"><i></i></div>';
+    const d = await api('/api/friends');
+    if (S.user) { S.user.pendingFriends = d.incoming.length; renderChrome(); }
+    const ranking = [{ ...d.me, isMe: true }, ...d.friends].sort((a, b) => b.completion - a.completion || b.total - a.total);
+    const p = view(`
+      <div class="page-head"><div><div class="eyebrow">Entre amis</div><h1 class="title">Mes <span class="gold">amis</span></h1>
+        <p class="lead">Ajoute tes amis avec leur pseudo, compare vos collections et regarde qui a décroché les cartes les plus rares.</p></div></div>
+      <form class="panel f-add" id="f-add" novalidate>
+        <label for="f-user" class="sr-only">Pseudo de ton ami</label>
+        <div class="search">${I.friends}<input class="input" id="f-user" placeholder="Pseudo de ton ami…" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <button class="btn btn-gold" type="submit">Envoyer une demande</button>
+        <div class="form-error" id="f-err" role="alert"></div>
+      </form>
+      ${d.incoming.length ? `<div class="panel f-section"><div class="h3">Demandes reçues · ${d.incoming.length}</div>
+        <div class="f-list">${d.incoming.map(r => `<div class="f-row">${avatarOf(r.username)}<div class="f-main"><b>${esc(r.username)}</b><span>veut devenir ton ami</span></div>
+          <div class="f-actions"><button class="btn btn-gold btn-sm" data-accept="${r.requestId}">Accepter</button><button class="btn btn-ghost btn-sm" data-decline="${r.requestId}">Refuser</button></div></div>`).join('')}</div></div>` : ''}
+      <div class="panel f-section">
+        <div class="h3">Classement</div>
+        ${d.friends.length ? '' : `<p class="muted" style="margin:0 0 14px">Tu n'as pas encore d'amis ici. Envoie une demande avec le pseudo d'un ami : dès qu'il accepte, il apparaît dans ce classement.</p>`}
+        <div class="f-list">${ranking.map((f, i) => {
+          const rare = f.rarestCardId && S.cardMap[f.rarestCardId];
+          return `<${f.isMe ? 'div' : 'a'} class="f-row f-rank ${f.isMe ? 'me' : ''}" ${f.isMe ? '' : `href="#/amis/${encodeURIComponent(f.username)}"`}>
+            <span class="f-pos ${i < 3 ? 'top' + (i + 1) : ''}">${i + 1}</span>${avatarOf(f.username)}
+            <div class="f-main"><b>${esc(f.username)}${f.isMe ? ' <em>(toi)</em>' : ''}</b>
+              <div class="f-bar"><i style="width:${f.completion}%"></i></div>
+              <span>${f.distinct}/${d.catalogSize} cartes · ${f.total} obtenues · ${f.boostersOpened} boosters</span></div>
+            <span class="f-pct">${String(f.completion).replace('.', ',')}%</span>
+            ${rare ? `<img class="f-rare r-${rare.rarity}" src="${rare.thumbUrl}" alt="Carte la plus rare : ${esc(rare.name)}" title="Carte la plus rare : ${esc(rare.name)}" loading="lazy">` : '<span class="f-rare empty"></span>'}
+            ${f.isMe ? '' : '<span class="f-go">›</span>'}
+          </${f.isMe ? 'div' : 'a'}>`;
+        }).join('')}</div>
+      </div>
+      ${d.outgoing.length ? `<div class="panel f-section"><div class="h3">Demandes envoyées</div><div class="f-list">${d.outgoing.map(r => `<div class="f-row">${avatarOf(r.username)}<div class="f-main"><b>${esc(r.username)}</b><span>en attente de réponse</span></div>
+        <div class="f-actions"><button class="btn btn-ghost btn-sm" data-cancel="${esc(r.username)}">Annuler</button></div></div>`).join('')}</div></div>` : ''}`);
+    const form = $('#f-add', p);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const input = $('#f-user', form), err = $('#f-err', form), btn = $('button', form);
+      err.textContent = '';
+      if (!input.value.trim()) { err.textContent = 'Écris le pseudo de ton ami.'; return; }
+      btn.disabled = true;
+      try {
+        const r = await api('/api/friends/request', { username: input.value.trim() });
+        toast(r.status === 'accepted' ? `Tu es maintenant ami avec ${r.username} 🎉` : `Demande envoyée à ${r.username}.`, 'ok');
+        viewFriends();
+      } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+    });
+    p.addEventListener('click', async e => {
+      const a = e.target.closest('[data-accept],[data-decline],[data-cancel]');
+      if (!a) return;
+      a.disabled = true;
+      try {
+        if (a.dataset.cancel) await api('/api/friends/remove', { username: a.dataset.cancel });
+        else await api('/api/friends/respond', { requestId: Number(a.dataset.accept || a.dataset.decline), accept: !!a.dataset.accept });
+        if (a.dataset.accept) toast('Nouvel ami ajouté 🎉', 'ok');
+        viewFriends();
+      } catch (ex) { toast(ex.message, 'err'); a.disabled = false; }
+    });
+  }
+
+  async function viewFriendCollection(name) {
+    app.innerHTML = '<div class="loader"><i></i></div>';
+    const [d] = await Promise.all([api('/api/friends/u/' + encodeURIComponent(name)), loadCollection()]);
+    const theirs = new Map(d.owned.map(o => [o.cardId, o.quantity]));
+    const F = { view: 'all' };
+    const onlyThem = S.cards.filter(c => theirs.has(c.id) && !S.collection.has(c.id)).length;
+    const onlyMe = S.cards.filter(c => S.collection.has(c.id) && !theirs.has(c.id)).length;
+    const p = view(`
+      <a class="back-link" href="#/amis">← Mes amis</a>
+      <div class="panel f-hero">
+        ${avatarOf(d.username).replace('f-avatar', 'f-avatar big')}
+        <div class="f-hero-main"><div class="eyebrow">Collection de</div><div class="p-name">${esc(d.username)}</div>
+          <div class="f-bar" style="margin-top:10px"><i style="width:${d.completion}%"></i></div></div>
+        <div class="stat-row f-stats">
+          <div class="stat"><b>${String(d.completion).replace('.', ',')}%</b><span>Collection</span></div>
+          <div class="stat"><b>${d.distinct}<span class="muted" style="font-size:18px">/${S.cards.length}</span></b><span>Différentes</span></div>
+          <div class="stat"><b>${d.total}</b><span>Obtenues</span></div>
+          <div class="stat"><b>${d.boostersOpened}</b><span>Boosters ouverts</span></div>
+        </div>
+      </div>
+      <div class="filter-row" style="margin:20px 0 18px;justify-content:space-between">
+        <div class="seg" id="fc-view">${[['all', 'Toutes'], ['theirs', 'Ses cartes'], ['onlythem', `Il l'a, pas moi · ${onlyThem}`], ['onlyme', `Je l'ai, pas lui · ${onlyMe}`]]
+          .map(([k, l]) => `<button class="${k === F.view ? 'on' : ''}" data-v="${k}">${l}</button>`).join('')}</div>
+      </div>
+      <div class="card-grid dense" id="grid"></div>
+      <div class="f-danger"><button class="btn btn-ghost btn-sm" id="f-remove">Retirer ${esc(d.username)} de mes amis</button></div>`);
+    const grid = $('#grid', p);
+    bindTiles(grid);
+    const draw = () => {
+      let list = S.cards.slice().sort((a, b) => rank(b) - rank(a) || b.rating - a.rating);
+      if (F.view === 'theirs') list = list.filter(c => theirs.has(c.id));
+      if (F.view === 'onlythem') list = list.filter(c => theirs.has(c.id) && !S.collection.has(c.id));
+      if (F.view === 'onlyme') list = list.filter(c => S.collection.has(c.id) && !theirs.has(c.id));
+      grid.innerHTML = list.length ? list.map((c, i) => {
+        const q = theirs.get(c.id) || 0;
+        const mine = S.collection.has(c.id);
+        return tile(c, { i, qty: q, missing: !q, extra: `<span class="mine-tag ${mine ? 'yes' : 'no'}">${mine ? '✓ Toi aussi' : 'Pas toi'}</span>` });
+      }).join('') : `<div class="empty" style="grid-column:1/-1"><b>Rien ici</b>Aucune carte dans cette catégorie.</div>`;
+    };
+    $('#fc-view', p).addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      F.view = b.dataset.v; $$('button', $('#fc-view', p)).forEach(x => x.classList.toggle('on', x === b)); draw();
+    });
+    const rm = $('#f-remove', p);
+    rm.addEventListener('click', async () => {
+      if (!rm.dataset.confirm) { rm.dataset.confirm = '1'; rm.textContent = 'Confirmer : retirer ' + d.username + ' ?'; rm.classList.add('btn-red'); return; }
+      try { await api('/api/friends/remove', { username: d.username }); toast(`${d.username} a été retiré de tes amis.`, 'ok'); location.hash = '#/amis'; }
+      catch (ex) { toast(ex.message, 'err'); }
+    });
+    draw();
+  }
+
   // ---------- Administration ----------
   const AD = { tab: 'cards', q: '', status: 'all', data: null, edit: null };
 
@@ -928,12 +1053,12 @@
   // =====================================================================
   // Routeur
   // =====================================================================
-  const PROTECTED = new Set(['/booster', '/collection', '/profil']);
+  const PROTECTED = new Set(['/booster', '/collection', '/profil', '/amis']);
   async function route() {
     const path = currentPath();
     $('#modal-root').innerHTML = '';
     renderChrome();
-    if (PROTECTED.has(path) && !S.user) { location.replace('#/connexion?next=' + encodeURIComponent(path)); return; }
+    if ((PROTECTED.has(path) || path.startsWith('/amis/')) && !S.user) { location.replace('#/connexion?next=' + encodeURIComponent(path)); return; }
     if ((path === '/connexion' || path === '/inscription') && S.user) { location.replace('#/'); return; }
     window.scrollTo(0, 0);
     try {
@@ -943,13 +1068,16 @@
         case '/collection': await viewCollection(); break;
         case '/catalogue': viewCatalogue(); break;
         case '/profil': await viewProfile(); break;
+        case '/amis': await viewFriends(); break;
         case '/admin':
           if (!S.user) { location.replace('#/connexion?next=%2Fadmin'); return; }
           if (!S.user.isAdmin) { location.replace('#/'); return; }
           await viewAdmin(); break;
         case '/connexion': viewAuth('login'); break;
         case '/inscription': viewAuth('register'); break;
-        default: location.replace('#/');
+        default:
+          if (path.startsWith('/amis/')) { await viewFriendCollection(decodeURIComponent(path.slice(6))); break; }
+          location.replace('#/');
       }
     } catch (e) {
       if (e.status === 401) { S.user = null; setBoosters(null); location.replace('#/connexion?next=' + encodeURIComponent(path)); return; }
@@ -957,6 +1085,7 @@
     }
   }
   window.addEventListener('hashchange', () => { if (!S.opening) route(); });
+  setInterval(() => { if (S.user && !S.opening && document.visibilityState === 'visible') refreshPending(); }, 60_000);
 
   // =====================================================================
   // Effets (particules)

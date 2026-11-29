@@ -12,6 +12,7 @@ const db = require('./lib/db');
 const api = require('./lib/api');
 const auth = require('./lib/auth');
 const admin = require('./lib/admin');
+const friends = require('./lib/friends');
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
@@ -147,8 +148,21 @@ async function handleApi(pool, req, res, route) {
   }
   if (method === 'GET' && route === '/api/me') {
     const me = await api.me(pool, user);
-    if (me.user) me.user.isAdmin = admin.isAdmin(user);
+    if (me.user) { me.user.isAdmin = admin.isAdmin(user); me.user.pendingFriends = await friends.pendingCount(pool, user); }
     return sendJson(req, res, 200, me);
+  }
+  if (route === '/api/friends' || route.startsWith('/api/friends/')) {
+    needUser();
+    if (method === 'GET' && route === '/api/friends') return sendJson(req, res, 200, await friends.list(pool, user));
+    if (method === 'POST' && route === '/api/friends/request') { rateLimit('fr:' + user.id, 30, 600_000); return sendJson(req, res, 200, await friends.request(pool, user, await readJson(req))); }
+    if (method === 'POST' && route === '/api/friends/respond') return sendJson(req, res, 200, await friends.respond(pool, user, await readJson(req)));
+    if (method === 'POST' && route === '/api/friends/remove') return sendJson(req, res, 200, await friends.remove(pool, user, await readJson(req)));
+    const fm = route.match(/^\/api\/friends\/u\/([^/]{1,80})$/);
+    if (method === 'GET' && fm) {
+      let name; try { name = decodeURIComponent(fm[1]); } catch (_) { throw new api.HttpError(400, 'Pseudonyme invalide.'); }
+      return sendJson(req, res, 200, await friends.friendCollection(pool, user, name));
+    }
+    throw new api.HttpError(404, 'Route inconnue.');
   }
   if (route.startsWith('/api/admin/')) {
     needUser();
