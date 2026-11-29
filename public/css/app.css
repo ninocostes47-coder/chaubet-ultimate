@@ -800,3 +800,4 @@ a.f-row:hover { border-color: var(--line-gold); transform: translateX(3px); back
 .forge-ctrl input[type=range] { width: 100%; accent-color: #f4c34d; }
 .forge-ctrl .link-btn { justify-self: start; }
 #gen-box[hidden], #file-box[hidden] { display: none; }
+.seg.admin-tabs { flex-wrap: wrap; overflow: visible; }

@@ -913,7 +913,7 @@
         <p class="lead">Ajoute des cartes, corrige-les ou règle les probabilités. Les changements sont visibles immédiatement par tous les joueurs.</p></div>
         <div class="admin-kpis"><div><b>${active.length}</b><span>cartes en jeu</span></div><div><b>${d.totals.players}</b><span>joueurs</span></div><div><b>${d.totals.openings}</b><span>boosters ouverts</span></div></div>
       </div>
-      <div class="seg admin-tabs" id="ad-tabs">${[['cards', 'Cartes'], ['form', AD.edit ? 'Modifier la carte' : 'Ajouter une carte'], ['odds', 'Probabilités']].map(([k, l]) => `<button class="${AD.tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
+      <div class="seg admin-tabs" id="ad-tabs">${[['cards', 'Cartes'], ['form', AD.edit ? 'Modifier la carte' : 'Ajouter une carte'], ['odds', 'Probabilités'], ...(S.user.isOwner ? [['team', 'Admins']] : [])].map(([k, l]) => `<button class="${AD.tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
       <div id="ad-body" style="margin-top:18px"></div>`);
     $('#ad-tabs', p).addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -923,6 +923,7 @@
     const body = $('#ad-body', p);
     if (AD.tab === 'cards') adminCards(body);
     else if (AD.tab === 'form') adminForm(body);
+    else if (AD.tab === 'team' && S.user.isOwner) await adminTeam(body);
     else adminOdds(body);
   }
 
@@ -1146,6 +1147,37 @@
         viewAdmin();
       } catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = c ? 'Enregistrer les modifications' : 'Ajouter la carte'; }
     });
+  }
+
+  async function adminTeam(body) {
+    const d = await api('/api/admin/admins');
+    body.innerHTML = `
+      <div class="panel f-section">
+        <p class="lead" style="margin:0 0 14px">Les admins peuvent ajouter et modifier des cartes, utiliser le générateur et régler les probabilités. Toi seul, en tant que propriétaire, peux nommer ou retirer des admins.</p>
+        <form class="f-add" id="tm-add" novalidate style="padding:0;margin-bottom:14px">
+          <label for="tm-user" class="sr-only">Pseudo du joueur</label>
+          <div class="search">${I.user}<input class="input" id="tm-user" placeholder="Pseudo du joueur à nommer admin…" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+          <button class="btn btn-gold" type="submit">Nommer admin</button>
+          <div class="form-error" id="tm-err" role="alert"></div>
+        </form>
+        <div class="f-list">${d.admins.map(a => `<div class="f-row ${a.owner ? 'admin-row' : ''}">${avatarOf({ username: a.username, isAdmin: true })}
+          <div class="f-main"><b>${esc(a.username)} ${adminBadge}</b><span>${a.owner ? 'Propriétaire du jeu' : 'Admin'}</span></div>
+          ${a.owner ? '' : `<div class="f-actions"><button class="btn btn-ghost btn-sm" data-revoke="${esc(a.username)}">Retirer</button></div>`}</div>`).join('')}</div>
+      </div>`;
+    $('#tm-add', body).addEventListener('submit', async e => {
+      e.preventDefault();
+      const u = $('#tm-user', body).value.trim(), err = $('#tm-err', body);
+      err.textContent = '';
+      if (!u) { err.textContent = 'Écris le pseudo du joueur.'; return; }
+      try { const r = await api('/api/admin/admins', { username: u, admin: true }); toast(`${r.username} est maintenant admin.`, 'ok'); adminTeam(body); }
+      catch (ex) { err.textContent = ex.message; }
+    });
+    body.onclick = async e => {
+      const b = e.target.closest('[data-revoke]'); if (!b) return;
+      if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Confirmer ?'; b.classList.add('btn-red'); return; }
+      try { await api('/api/admin/admins', { username: b.dataset.revoke, admin: false }); toast(`${b.dataset.revoke} n'est plus admin.`, 'ok'); adminTeam(body); }
+      catch (ex) { toast(ex.message, 'err'); }
+    };
   }
 
   function adminOdds(body) {

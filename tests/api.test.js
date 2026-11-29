@@ -387,6 +387,27 @@ test('CHAUBET ULTIMATE — API complète', { skip, timeout: 120_000 }, async t =
     assert.strictEqual((await new Client().post('/api/me/avatar', { image: { data: PNG1 } })).status, 401);
   });
 
+  await t.test('admins : nommés par le propriétaire uniquement', async () => {
+    // ADMIN_USERS = 'Alice, autre' : Alice est propriétaire
+    assert.strictEqual((await A.get('/api/me')).data.user.isOwner, true);
+    const C = new Client(); await C.post('/api/auth/login', { username: 'Chloé', password: 'motdepasse' });
+    assert.strictEqual((await C.get('/api/admin/cards')).status, 403);
+    assert.strictEqual((await C.post('/api/admin/admins', { username: 'Chloé', admin: true })).status, 403);
+    assert.strictEqual((await A.post('/api/admin/admins', { username: 'inconnu', admin: true })).status, 404);
+    assert.strictEqual((await A.post('/api/admin/admins', { username: 'alice', admin: false })).status, 400);
+    assert.strictEqual((await A.post('/api/admin/admins', { username: 'chloé', admin: true })).status, 200);
+    const me = (await C.get('/api/me')).data.user;
+    assert.strictEqual(me.isAdmin, true); assert.strictEqual(me.isOwner, false);
+    assert.strictEqual((await C.get('/api/admin/cards')).status, 200);
+    assert.strictEqual((await C.get('/api/admin/admins')).status, 403);
+    assert.strictEqual((await C.post('/api/admin/admins', { username: 'Bob', admin: true })).status, 403);
+    const list = (await A.get('/api/admin/admins')).data.admins.map(a => a.username + (a.owner ? '*' : '')).sort();
+    assert.deepStrictEqual(list, ['Alice*', 'Chloé']);
+    assert.strictEqual((await A.post('/api/admin/admins', { username: 'Chloé', admin: false })).status, 200);
+    assert.strictEqual((await C.get('/api/admin/cards')).status, 403);
+    assert.strictEqual((await C.get('/api/me')).data.user.isAdmin, false);
+  });
+
   await t.test('persistance après redémarrage du serveur', async () => {
     const before = (await A.get('/api/collection')).data.owned;
     await stopServer();

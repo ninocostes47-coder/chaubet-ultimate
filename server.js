@@ -151,6 +151,7 @@ async function handleApi(pool, req, res, route) {
     const me = await api.me(pool, user);
     if (me.user) {
       me.user.isAdmin = admin.isAdmin(user);
+      me.user.isOwner = admin.isOwner(user);
       me.user.pendingFriends = await friends.pendingCount(pool, user);
       me.user.avatarUrl = (await avatars.avatarMap(pool, [user.id]))[String(user.id)] || null;
     }
@@ -177,6 +178,11 @@ async function handleApi(pool, req, res, route) {
   if (route.startsWith('/api/admin/')) {
     needUser();
     if (!admin.isAdmin(user)) throw new api.HttpError(403, 'Réservé à l\'administrateur.');
+    if (route === '/api/admin/admins') {
+      if (!admin.isOwner(user)) throw new api.HttpError(403, 'Seul le propriétaire du jeu peut gérer les admins.');
+      if (method === 'GET') return sendJson(req, res, 200, await admin.listAdmins(pool));
+      if (method === 'POST') return sendJson(req, res, 200, await admin.setAdmin(pool, await readJson(req)));
+    }
     if (method === 'GET' && route === '/api/admin/cards') return sendJson(req, res, 200, await admin.listCards(pool));
     if (method === 'POST' && route === '/api/admin/cards') return sendJson(req, res, 201, await admin.createCard(pool, await readJson(req, 14 * 1024 * 1024)));
     const m = route.match(/^\/api\/admin\/cards\/([a-z0-9-]{1,60})$/);
