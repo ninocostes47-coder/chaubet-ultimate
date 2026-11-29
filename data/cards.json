@@ -1,0 +1,28 @@
+{
+  "_aide": "Liste officielle des cartes. Pour ajouter une carte : déposez son image dans public/cards/ (et une version réduite dans public/cards/thumbs/, ou laissez thumb vide), puis ajoutez une entrée ci-dessous. 'rarity' est facultatif : s'il est absent, la rareté est calculée à partir de la note. Valeurs possibles : bronze, argent, bleu, violet, rouge, or, or_brillant, ultra_brillant. Ne changez jamais l'id d'une carte existante (les collections y sont liées).",
+  "cards": [
+    { "id": "amine",    "name": "AMINE",    "rating": 81, "position": "EQ",    "nation": "FR", "rarity": "rouge", "stats": { "VIT": 83, "OAT": 81, "CUIS": 83, "CONT": 84, "PC": 57, "PLG": 85 }, "image": "amine.webp" },
+    { "id": "manon",    "name": "MANON",    "rating": 80, "position": "ASS",   "nation": "FR", "stats": { "VIT": 77, "OAT": 81, "CUIS": 74, "CONT": 85, "PC": 88, "PLG": 51 }, "image": "manon.webp" },
+    { "id": "rim",      "name": "RIM",      "rating": 87, "position": "RQ",    "nation": "FR", "stats": { "VIT": 86, "OAT": 85, "CUIS": 83, "CONT": 91, "PC": 85, "PLG": 62 }, "image": "rim.webp" },
+    { "id": "elom",     "name": "Ełom",     "rating": 48, "position": "EQ",    "nation": "FR", "stats": { "VIT": 65, "OAT": 25, "CUIS": 19, "CONT": 68, "PC": 75, "PLG": 20 }, "image": "elom.webp" },
+    { "id": "hermano",  "name": "HERMANO",  "rating": 91, "position": "ASS",   "nation": "FR", "stats": { "VIT": 88, "OAT": 90, "CUIS": 93, "CONT": 87, "PC": 52, "PLG": 85 }, "image": "hermano.webp" },
+    { "id": "velas",    "name": "VELAS",    "rating": 83, "position": "DIR",   "nation": "FR", "rarity": "rouge", "stats": { "VIT": 82, "OAT": 88, "CUIS": 88, "CONT": 83, "PC": 63, "PLG": 69 }, "image": "velas.webp" },
+    { "id": "pierrick", "name": "Pierrick", "rating": 92, "position": "RZ",    "nation": "FR", "stats": { "VIT": 91, "OAT": 90, "CUIS": 95, "CONT": 87, "PC": 62, "PLG": 92 }, "image": "pierrick.webp" },
+    { "id": "oliver",   "name": "Oliver",   "rating": 82, "position": "CO",    "nation": "FR", "stats": { "VIT": 85, "OAT": 40, "CUIS": 86, "CONT": 67, "PC": 65, "PLG": 76 }, "image": "oliver.webp" },
+    { "id": "aristide", "name": "Aristide", "rating": 69, "position": "EQ",    "nation": "FR", "rarity": "bleu", "stats": { "VIT": 81, "OAT": 49, "CUIS": 20, "CONT": 73, "PC": 77, "PLG": 70 }, "image": "aristide.webp" },
+    { "id": "lucas",    "name": "LÚCAS",    "rating": 96, "position": "ADJ",   "nation": "FR", "stats": { "VIT": 98, "OAT": 94, "CUIS": 95, "CONT": 91, "PC": 69, "PLG": 84 }, "image": "lucas.webp" },
+    { "id": "alex",     "name": "ALEX",     "rating": 84, "position": "COA",   "nation": "FR", "rarity": "rouge", "stats": { "VIT": 87, "OAT": 80, "CUIS": 85, "CONT": 91, "PC": 72, "PLG": 84 }, "image": "alex.webp" },
+    { "id": "gabin",    "name": "GABIN",    "rating": 85, "position": "COA",   "nation": "FR", "stats": { "VIT": 85, "OAT": 77, "CUIS": 89, "CONT": 84, "PC": 63, "PLG": 87 }, "image": "gabin.webp" },
+    { "id": "felix",    "name": "FÉLIX",    "rating": 89, "position": "EQ",    "nation": "FR", "stats": { "VIT": 88, "OAT": 70, "CUIS": 94, "CONT": 79, "PC": 69, "PLG": 94 }, "image": "felix.webp" },
+    { "id": "assu",     "name": "ASSU",     "rating": 85, "position": "RO",    "nation": "FR", "stats": { "VIT": 85, "OAT": 81, "CUIS": 82, "CONT": 92, "PC": 83, "PLG": 52 }, "image": "assu.webp" },
+    { "id": "charles",  "name": "Charles",  "rating": 91, "position": "RO",    "nation": "FR", "stats": { "VIT": 86, "OAT": 94, "CUIS": 92, "CONT": 88, "PC": 55, "PLG": 80 }, "image": "charles.webp" },
+    { "id": "thomas",   "name": "THOMAS",   "rating": 96, "position": "SUP",   "nation": "FR", "stats": { "VIT": 95, "OAT": 95, "CUIS": 97, "CONT": 92, "PC": 80, "PLG": 84 }, "image": "thomas.webp" },
+    { "id": "abder",    "name": "ABDER",    "rating": 86, "position": "RZ",    "nation": "DZ", "stats": { "VIT": 88, "OAT": 82, "CUIS": 90, "CONT": 83, "PC": 65, "PLG": 84 }, "image": "abder.webp" },
+    { "id": "tc",       "name": "TC",       "rating": 90, "position": "RO",    "nation": "FR", "stats": { "VIT": 90, "OAT": 90, "CUIS": 88, "CONT": 94, "PC": 78, "PLG": 79 }, "image": "tc.webp" },
+    { "id": "william",  "name": "WILLIAM",  "rating": 89, "position": "RQ",    "nation": "FR", "stats": { "VIT": 87, "OAT": 88, "CUIS": 90, "CONT": 87, "PC": 70, "PLG": 86 }, "image": "william.webp" },
+    { "id": "louise",   "name": "LOUISE",   "rating": 92, "position": "RQ",    "nation": "FR", "stats": { "VIT": 94, "OAT": 88, "CUIS": 91, "CONT": 92, "PC": 76, "PLG": 84 }, "image": "louise.webp" },
+    { "id": "sacha",    "name": "Sacha",    "rating": 88, "position": "EQ",    "nation": "FR", "stats": { "VIT": 83, "OAT": 90, "CUIS": 83, "CONT": 91, "PC": 75, "PLG": 91 }, "image": "sacha.webp" },
+    { "id": "nino",     "name": "NINO",     "rating": 90, "position": "RO",    "nation": "CN", "stats": { "VIT": 92, "OAT": 90, "CUIS": 90, "CONT": 88, "PC": 63, "PLG": 88 }, "image": "nino.webp" },
+    { "id": "malo",     "name": "MALO",     "rating": 96, "position": "DIRLO", "nation": "FR", "stats": { "VIT": 98, "OAT": 94, "CUIS": 91, "CONT": 92, "PC": 72, "PLG": 79 }, "image": "malo.webp" }
+  ]
+}

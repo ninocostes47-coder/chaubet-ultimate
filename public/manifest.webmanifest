@@ -1,0 +1,9 @@
+{
+  "name": "CHAUBET ULTIMATE",
+  "short_name": "CHAUBET",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07060b",
+  "theme_color": "#07060b",
+  "icons": [{ "src": "/img/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
